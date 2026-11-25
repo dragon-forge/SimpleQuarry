@@ -209,7 +209,7 @@ public class TileFuelQuarry
 			burnTicks.setInt(burnTicks.getInt() + bt);
 			
 			totalBurnTicks.setInt(burnTicks.getInt());
-			if (stack.getCount() === 1 && stack.hasContainerItem()) {
+			if (stack.getCount() == 1 && stack.hasContainerItem()) {
 				inventory.setInventorySlotContents(0, stack.getContainerItem());
 			} else {
 				stack.shrink(1);
