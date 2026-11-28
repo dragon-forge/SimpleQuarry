@@ -351,7 +351,7 @@ public class TileFuelQuarry
 	
 	public boolean canBreak(BlockState state, BlockPos pos)
 	{
-		if(state.getBlock() instanceof LiquidBlock) return false;
+		if(!state.getFluidState().isEmpty()) return false;
 		if(state.getDestroySpeed(level, pos) < 0F) return false;
 		return !state.is(TagsSQ.Blocks.QUARRY_BLACKLIST);
 	}

@@ -3,7 +3,7 @@ mod_version=21.1.4
 build_candidate=true
 
 # Mod dependencies (jei is not a requirement, but HammerLib is)
-hl_version=21.1.28
+hl_version=21.1.29
 jei_version=19.70.0.469
 # hammeranims_version=21.0.33
 
