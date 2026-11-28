@@ -8,17 +8,12 @@ import net.minecraft.world.Containers;
 import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.inventory.AbstractContainerMenu;
-import net.minecraft.world.item.ItemStack;
-import net.minecraft.world.item.Items;
+import net.minecraft.world.item.*;
 import net.minecraft.world.item.context.UseOnContext;
-import net.minecraft.world.item.enchantment.EnchantmentHelper;
-import net.minecraft.world.item.enchantment.ItemEnchantments;
-import net.minecraft.world.level.ChunkPos;
-import net.minecraft.world.level.Level;
-import net.minecraft.world.level.block.Block;
-import net.minecraft.world.level.block.LiquidBlock;
-import net.minecraft.world.level.block.entity.BlockEntity;
-import net.minecraft.world.level.block.entity.BlockEntityType;
+import net.minecraft.world.item.enchantment.*;
+import net.minecraft.world.level.*;
+import net.minecraft.world.level.block.*;
+import net.minecraft.world.level.block.entity.*;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.properties.BlockStateProperties;
 import net.minecraft.world.level.chunk.LevelChunk;
@@ -27,28 +22,23 @@ import net.minecraft.world.level.gameevent.GameEvent;
 import net.minecraft.world.level.material.FluidState;
 import net.minecraft.world.level.storage.loot.LootParams;
 import net.minecraft.world.level.storage.loot.parameters.LootContextParams;
-import net.minecraft.world.phys.AABB;
-import net.minecraft.world.phys.Vec3;
+import net.minecraft.world.phys.*;
 import org.jetbrains.annotations.Nullable;
 import org.zeith.api.wrench.IWrenchable;
-import org.zeith.hammerlib.annotations.RegistryName;
-import org.zeith.hammerlib.annotations.SimplyRegister;
+import org.zeith.hammerlib.annotations.*;
 import org.zeith.hammerlib.api.forge.BlockAPI;
 import org.zeith.hammerlib.api.inv.SimpleInventory;
 import org.zeith.hammerlib.api.io.NBTSerializable;
 import org.zeith.hammerlib.api.tiles.IContainerTile;
 import org.zeith.hammerlib.net.properties.PropertyInt;
 import org.zeith.hammerlib.tiles.TileSyncableTickable;
-import org.zeith.hammerlib.tiles.tooltip.ITooltipConsumer;
-import org.zeith.hammerlib.tiles.tooltip.ITooltipTile;
+import org.zeith.hammerlib.tiles.tooltip.*;
 import org.zeith.hammerlib.util.java.DirectStorage;
 import org.zeith.squarry.*;
-import org.zeith.squarry.api.ItemInjector;
-import org.zeith.squarry.api.ItemStackList;
+import org.zeith.squarry.api.*;
 import org.zeith.squarry.api.energy.QFStorage;
 import org.zeith.squarry.api.particle.ParticleVortex;
-import org.zeith.squarry.blocks.BlockBaseQuarry;
-import org.zeith.squarry.blocks.BlockFuelQuarry;
+import org.zeith.squarry.blocks.*;
 import org.zeith.squarry.init.TagsSQ;
 import org.zeith.squarry.inventory.ContainerFuelQuarry;
 
@@ -135,7 +125,6 @@ public class TileFuelQuarry
 	public void update()
 	{
 		double qf;
-		ItemStack stack;
 		LevelChunk c = level.getChunkAt(worldPosition);
 		
 		var pcp = chunkPos;
@@ -145,7 +134,7 @@ public class TileFuelQuarry
 		if(pcp != null && (pcp.x != chunkX || pcp.z != chunkZ))
 		{
 			// Quarry has moved
-			SimpleQuarry.LOG.info("Quarry moved from chunk {}, {} -> {}, {} (currently at {}). Reset Y level.", pcp.x, pcp.z, chunkX, chunkZ, worldPosition);
+			SimpleQuarry.log.info("Quarry moved from chunk {}, {} -> {}, {} (currently at {}). Reset Y level.", pcp.x, pcp.z, chunkX, chunkZ, worldPosition);
 			yLevel.setInt(Integer.MIN_VALUE);
 		}
 		
@@ -183,9 +172,9 @@ public class TileFuelQuarry
 			validateQuarry();
 		}
 		
-		BlockState state0 = level.getBlockState(worldPosition);
+		final var ourState = level.getBlockState(worldPosition);
 		
-		if(state0.getBlock() != getQuarryBlock())
+		if(ourState.getBlock() != getQuarryBlock())
 		{
 			tickRate = SQConfig.getFuelQuarryTickRate();
 			return;
@@ -197,21 +186,7 @@ public class TileFuelQuarry
 		double QFPerBlock = FT.convertTo(SQCommonProxy.COAL.getBurnTime(null), QF) / SQConfig.getBlocksPerCoal();
 		QFPerBlock *= getUsageMult();
 		
-		int bt;
-		if(state0.getValue(BlockStateProperties.ENABLED)
-		   && !level.isClientSide
-		   && atTickRate(20)
-		   && _burnTicks < 1
-		   && !(stack = inventory.getStackInSlot(0)).isEmpty()
-		   && (bt = stack.getBurnTime(null)) > 0
-		   && storage.consumeQF(null, FT.convertTo(1, QF), true) == FT.convertTo(1, QF))
-		{
-			burnTicks.setInt(burnTicks.getInt() + bt);
-			
-			totalBurnTicks.setInt(burnTicks.getInt());
-			stack.shrink(1);
-			sync();
-		}
+		consumeFuelItem(ourState);
 		
 		if(_burnTicks > 0)
 		{
@@ -260,11 +235,47 @@ public class TileFuelQuarry
 				yLevel.setInt(_y - 1);
 		}
 		
-		if(isMining(state0))
+		if(isMining(ourState))
 			captureEntityItems(level.getEntitiesOfClass(ItemEntity.class, new AABB(chunkX * 16, _y, chunkZ * 16, chunkX * 16 + 16, worldPosition.getY(), chunkZ * 16 + 16)));
 		
 		tryEject();
 		tickRate = SQConfig.getFuelQuarryTickRate();
+	}
+	
+	public void consumeFuelItem(BlockState state)
+	{
+		final int fuelSlot = 0;
+		ItemStack stack;
+		int bt;
+		
+		if(state.getValue(BlockStateProperties.ENABLED)
+				&& !level.isClientSide
+				&& atTickRate(20)
+				&& _burnTicks < 1
+				&& !(stack = inventory.getItem(fuelSlot)).isEmpty()
+				&& (bt = stack.getBurnTime(null)) > 0
+				&& storage.consumeQF(null, FT.convertTo(1, QF), true) == FT.convertTo(1, QF))
+		{
+			burnTicks.setInt(Math.max(0, burnTicks.getInt() + bt));
+			totalBurnTicks.setInt(burnTicks.getInt());
+			
+			var hasRemainder = stack.hasCraftingRemainingItem();
+			if(hasRemainder)
+			{
+				if(stack.isStackable())
+				{
+					// For containers that stack, we consume one item, and get its remaining item, add it to dump queue and shrink the fuel slot stack by one.
+					var remainder = stack.copyWithCount(1).getCraftingRemainingItem();
+					if(!remainder.isEmpty()) addQueueItem(remainder);
+					stack = stack.copyWithCount(stack.getCount() - 1);
+				} else
+					stack = stack.getCraftingRemainingItem();
+			} else
+				stack = stack.copyWithCount(stack.getCount() - 1);
+			
+			inventory.setItem(fuelSlot, stack);
+			sync();
+		}
 	}
 	
 	public int computeTopmostY()
@@ -320,9 +331,9 @@ public class TileFuelQuarry
 	public boolean isMining(BlockState state)
 	{
 		return state.getBlock() == getQuarryBlock()
-			   && state.getValue(BlockStateProperties.ENABLED)
-			   && _y > level.getMinBuildHeight()
-			   && storage.storedQF > 0;
+				&& state.getValue(BlockStateProperties.ENABLED)
+				&& _y > level.getMinBuildHeight()
+				&& storage.storedQF > 0;
 	}
 	
 	public void breakBlock(BlockPos pos, BlockState state)

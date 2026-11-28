@@ -36,8 +36,8 @@ info.squarry.fuel_use_boost=Затраты топлива: x%.02f
 info.squarry.qfuel_use_boost=Затраты топлива:
 info.squarry.filter.whitelist=Собирать
 info.squarry.filter.blacklist=Не собирать
-info.squarry.filter.oredict.yes=Учитывать словарь руд
-info.squarry.filter.oredict.no=Игнорировать словарь руд
+info.squarry.filter.oredict.yes=Учитывать тэги предметов
+info.squarry.filter.oredict.no=Игнорировать тэги предметов
 info.squarry.filter.meta.yes=Учитывать урон
 info.squarry.filter.meta.no=Игнорировать урон
 

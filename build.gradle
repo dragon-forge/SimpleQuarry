@@ -1,19 +1,15 @@
-buildscript {
-    dependencies {
-        classpath "gradle.plugin.com.matthewprenger:CurseGradle:1.4.+"
-        classpath "se.bjurr.gitchangelog:git-changelog-gradle-plugin:+"
-    }
-}
+import java.nio.file.Files
 
 plugins {
     id "com.modrinth.minotaur" version "2.+"
     id 'net.neoforged.gradle.userdev' version '7.0.145'
+    id "se.bjurr.gitchangelog.git-changelog-gradle-plugin" version "2.5.2"
+
+    id "net.darkhax.curseforgegradle" version "1.1.25"
 }
 
 apply plugin: 'idea'
 apply plugin: 'maven-publish'
-apply plugin: 'com.matthewprenger.cursegradle'
-apply plugin: 'se.bjurr.gitchangelog.git-changelog-gradle-plugin'
 
 ext.configFile = file("build.txt")
 configFile.withReader {
@@ -31,8 +27,20 @@ base {
     archivesName = "${config.archive_name}-${mc_version}"
 }
 
+apply from: 'https://gist.githubusercontent.com/Zeitheron/87837915297915ef927f4fdbc47c72b0/raw/JarSign-NeoGradle.gradle'
+
 java.toolchain.languageVersion = JavaLanguageVersion.of(Integer.parseInt(mc_java))
 println('Java: ' + System.getProperty('java.version') + ' JVM: ' + System.getProperty('java.vm.version') + '(' + System.getProperty('java.vendor') + ') Arch: ' + System.getProperty('os.arch'))
+
+configurations.all {
+    def owasm = "9.10.1"
+    resolutionStrategy {
+        force "org.ow2.asm:asm-analysis:$owasm"
+        force "org.ow2.asm:asm:$owasm"
+        force "org.ow2.asm:asm-tree:$owasm"
+        force "org.ow2.asm:asm-util:$owasm"
+    }
+}
 
 minecraft {
     accessTransformers {
@@ -85,6 +93,11 @@ repositories {
         content {
             includeGroupByRegex "mezz\\.jei.*"
         }
+    }
+    maven {
+        // location of a maven mirror for JEI files, as a fallback
+        name = "ModMaven"
+        url = "https://modmaven.dev"
     }
     flatDir { dirs "libraries/${mc_version}/all" }
     flatDir { dirs "libraries/${mc_version}/classpathOnly" }
@@ -180,7 +193,7 @@ def resourceTargets = ['META-INF/neoforge.mods.toml', 'pack.mcmeta']
 def replaceProperties = [
         minecraft_version: mc_version, minecraft_version_range: mc_range,
         forge_version    : "${mc_version}-${forge_version}", forge_version_range: forge_range, javafml_range: javafml_range,
-        mod_id           : config.mod_id, mod_name: config.mod_name, mod_license: config.mod_license, mod_version: config.mod_version,
+        mod_id           : config.mod_id, mod_name: config.mod_name, mod_version: config.mod_version,
         mod_authors      : config.mod_authors, mod_description: config.mod_description,
         hl_version       : config.hl_version, modrinth_project: config.modrinth_project,
         issue_tracker_url: config.issue_tracker_url, mod_credits: config.mod_credits
@@ -207,28 +220,13 @@ jar {
     }
 }
 
-task deobfJar(type: Jar) {
-    archiveClassifier = 'deobf'
-    from sourceSets.main.output
-    manifest {
-        attributes(["Specification-Title"     : config.mod_id,
-                    "Specification-Vendor"    : "Zeitheron",
-                    "Specification-Version"   : "1",
-                    "Implementation-Title"    : project.name,
-                    "Implementation-Version"  : archiveVersion,
-                    "Implementation-Vendor"   : config.mod_authors,
-                    "Implementation-Timestamp": new Date().format("yyyy-MM-dd'T'HH:mm:ssZ")
-        ])
-    }
-}
-
-task srcJar(type: Jar, dependsOn: classes) {
+tasks.register('srcJar', Jar) {
+    dependsOn classes
     from sourceSets.main.allJava
     archiveClassifier = 'sources'
 }
 
 artifacts {
-    archives deobfJar
     archives srcJar
 }
 
@@ -295,131 +293,90 @@ modrinth {
     }
 }
 
-curseforge {
-    apiKey = System.env.CURSEFORGE_TOKEN != null ? System.env.CURSEFORGE_TOKEN : "NONE"
-    project {
-        id = config.cf_project
-        changelogType = 'markdown'
-        changelog = file("CHANGELOG.md")
-        releaseType = config.release_type
-        addGameVersion mc_version
-        addGameVersion "NeoForge"
-        mainArtifact(jar) {
-            displayName = "[${mc_version}] ${config.mod_name} - ${config.mod_version}"
-        }
-
-        def reqDeps = new ArrayList()
-        def optDeps = new ArrayList()
-        def incompat = new ArrayList()
-        def embLibs = new ArrayList()
-
-        def mods = config.required_mods.split(";")
-        if (mods.length > 0 && (mods.length > 1 || !mods[0].isEmpty()))
-            for (final def one in mods) {
-                if (one.isBlank()) continue
-                if (one.startsWith("@")) {
-                    def pars = one.substring(1).split(":", 2)
-                    if (pars[0].equalsIgnoreCase("c")) {
-                        reqDeps.add pars[1].trim()
-                    }
-                } else
-                    reqDeps.add one.trim()
-            }
-
-        mods = config.optional_mods.split(";")
-        if (mods.length > 0 && (mods.length > 1 || !mods[0].isEmpty()))
-            for (final def one in mods) {
-                if (one.isBlank()) continue
-                if (one.startsWith("@")) {
-                    def pars = one.substring(1).split(":", 2)
-                    if (pars[0].equalsIgnoreCase("c")) {
-                        optDeps.add pars[1].trim()
-                    }
-                } else
-                    optDeps.add one.trim()
-            }
-
-        mods = config.incompatible_mods.split(";")
-        if (mods.length > 0 && (mods.length > 1 || !mods[0].isEmpty()))
-            for (final def one in mods) {
-                if (one.isBlank()) continue
-                if (one.startsWith("@")) {
-                    def pars = one.substring(1).split(":", 2)
-                    if (pars[0].equalsIgnoreCase("c")) {
-                        incompat.add pars[1].trim()
-                    }
-                } else
-                    incompat.add one.trim()
-            }
-
-        mods = config.embedded_mods.split(";")
-        if (mods.length > 0 && (mods.length > 1 || !mods[0].isEmpty()))
-            for (final def one in mods) {
-                if (one.isBlank()) continue
-                if (one.startsWith("@")) {
-                    def pars = one.substring(1).split(":", 2)
-                    if (pars[0].equalsIgnoreCase("c")) {
-                        embLibs.add pars[1].trim()
-                    }
-                } else
-                    embLibs.add one.trim()
-            }
-
-        if (reqDeps.size() > 0 || optDeps.size() > 0 || incompat.size() > 0 || embLibs.size() > 0) {
-            relations {
-                reqDeps.each { dep ->
-                    requiredDependency dep
-                }
-                optDeps.each { dep ->
-                    optionalDependency dep
-                }
-                incompat.each { dep ->
-                    incompatible dep
-                }
-                embLibs.each { dep ->
-                    embeddedLibrary dep
-                }
-            }
-        }
-    }
-}
-
-import net.neoforged.gradle.common.tasks.PotentiallySignJar
-
-task signJar(type: PotentiallySignJar, dependsOn: jar) {
+tasks.register('curseforge', net.darkhax.curseforgegradle.TaskPublishCurseForge) {
     onlyIf {
-        System.env.MC_KS_PASS != null
+        System.env.CURSEFORGE_TOKEN != null
     }
-    keyStore = System.env.MC_KS_PATH
-    alias = System.env.MC_KS_ALIAS
-    storePass = System.env.MC_KS_PASS
-    keyPass = System.env.MC_KS_PASS
-    input = jar.archiveFile
+
+    apiToken = System.env.CURSEFORGE_TOKEN != null ? System.env.CURSEFORGE_TOKEN : "NONE"
+
+    // Defines the output of the jar task as the file to upload. This returns
+    // an UploadArtifact that can be used to configure things like versions and
+    // the changelog.
+    def mainFile = upload(config.cf_project, jar)
+    mainFile.changelog = 'The changelog string for this file.'
+    mainFile.addGameVersion(mc_version)
+    mainFile.addGameVersion('NeoForge')
+    mainFile.releaseType = config.release_type
+    def changelogFile = file("CHANGELOG.md")
+    mainFile.changelog = changelogFile.exists() ? changelogFile.text : ""
+    mainFile.changelogType = "markdown"
+    mainFile.displayName = "[${mc_version}] ${config.mod_name} - ${config.mod_version}"
+    mainFile.addEnvironment("Client", "Server")
+
+    def mods = config.required_mods.split(";")
+    if (mods.length > 0 && (mods.length > 1 || !mods[0].isEmpty()))
+        for (final def one in mods) {
+            if (one.isBlank()) continue
+            if (one.startsWith("@")) {
+                def pars = one.substring(1).split(":", 2)
+                if (pars[0].equalsIgnoreCase("c")) {
+                    mainFile.addRequirement pars[1].trim()
+                }
+            } else
+                mainFile.addRequirement one.trim()
+        }
+
+    mods = config.optional_mods.split(";")
+    if (mods.length > 0 && (mods.length > 1 || !mods[0].isEmpty()))
+        for (final def one in mods) {
+            if (one.isBlank()) continue
+            if (one.startsWith("@")) {
+                def pars = one.substring(1).split(":", 2)
+                if (pars[0].equalsIgnoreCase("c")) {
+                    mainFile.addOptional pars[1].trim()
+                }
+            } else
+                mainFile.addOptional one.trim()
+        }
+
+    mods = config.incompatible_mods.split(";")
+    if (mods.length > 0 && (mods.length > 1 || !mods[0].isEmpty()))
+        for (final def one in mods) {
+            if (one.isBlank()) continue
+            if (one.startsWith("@")) {
+                def pars = one.substring(1).split(":", 2)
+                if (pars[0].equalsIgnoreCase("c")) {
+                    mainFile.addIncompatibility pars[1].trim()
+                }
+            } else
+                mainFile.addIncompatibility one.trim()
+        }
+
+    mods = config.embedded_mods.split(";")
+    if (mods.length > 0 && (mods.length > 1 || !mods[0].isEmpty()))
+        for (final def one in mods) {
+            if (one.isBlank()) continue
+            if (one.startsWith("@")) {
+                def pars = one.substring(1).split(":", 2)
+                if (pars[0].equalsIgnoreCase("c")) {
+                    mainFile.addEmbedded pars[1].trim()
+                }
+            } else
+                mainFile.addEmbedded one.trim()
+        }
 }
 
-task placeSignedJar {
+tasks.register('buildAndUploadMod') {
+    group = "upload"
+    dependsOn "curseforge", 'modrinth'
+
     doLast {
-        def resF = signJar.output.get().asFile
-        def af = jar.archiveFile.get().asFile
-        af.delete()
-        resF.renameTo(af)
+        println "Upload complete."
     }
 }
 
-signJar.finalizedBy('placeSignedJar')
-
-def reobfFile = jar.archiveFile.get().asFile
-def reobfArtifact = artifacts.add('default', reobfFile) {
-    type 'jar'
-    builtBy 'signJar'
-}
-
-jar.finalizedBy('signJar')
-publish.dependsOn('signJar')
-
-build.dependsOn signJar
-
-task generateChangelog(type: se.bjurr.gitchangelog.plugin.gradle.GitChangelogTask) {
+tasks.register('generateChangelog', se.bjurr.gitchangelog.plugin.gradle.GitChangelogTask) {
     group = "git changelog"
     if (config.last_git_commit != null && !config.last_git_commit.isEmpty()) fromRevision = config.last_git_commit
     templateContent = """
@@ -433,23 +390,18 @@ Changelog:
 """
 }
 
-tasks.register('buildAndUploadMod') {
-    group = "upload"
-    dependsOn "curseforge${config.cf_project}", 'modrinth'
+afterEvaluate {
+    tasks["curseforge"].dependsOn.add(generateChangelog)
+    tasks["modrinth"].dependsOn.add(generateChangelog)
 
-    doLast {
-        println "Upload complete."
+    if (System.env.MAVEN_URL != null && !System.env.MAVEN_URL.isEmpty()) {
+        tasks["curseforge"].dependsOn.add(publish)
+        tasks["modrinth"].dependsOn.add(publish)
     }
 }
 
-afterEvaluate {
-    tasks["curseforge${config.cf_project}"].dependsOn.add(generateChangelog)
-    tasks["modrinth"].dependsOn.add(generateChangelog)
-
-    if (!config.maven_url.isEmpty()) {
-        tasks["curseforge${config.cf_project}"].dependsOn.add(publish)
-        tasks["modrinth"].dependsOn.add(publish)
-    }
+tasks.withType(GenerateModuleMetadata).configureEach {
+    enabled = false
 }
 
 publishing {
@@ -458,11 +410,19 @@ publishing {
             from components.java
             it.artifactId = config.archive_name + "-" + mc_version
             it.artifact srcJar
+
+            pom.withXml {
+                def pomNode = asNode()
+                def dependenciesNode = pomNode.dependencies
+
+                if (dependenciesNode != null)
+                    pomNode.remove(dependenciesNode)
+            }
         }
     }
     repositories {
         maven {
-            url config.maven_url
+            url System.env.MAVEN_URL
         }
     }
 }
@@ -470,8 +430,6 @@ publishing {
 tasks.withType(JavaCompile).configureEach {
     options.encoding = 'UTF-8' // Use the UTF-8 charset for Java compilation
 }
-
-import java.nio.file.Files
 
 def incrementBuild = {
     if (!hasConfig("build_candidate") || !Boolean.parseBoolean(config.build_candidate)) {

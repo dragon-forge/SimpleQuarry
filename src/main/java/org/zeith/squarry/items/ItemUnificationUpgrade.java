@@ -89,7 +89,7 @@ public class ItemUnificationUpgrade
 			
 			Item item = c.getKey();
 			
-			SimpleQuarry.LOG.warn("Removed item {} from unification upgrade since it has multiple unification tags: {}",
+			SimpleQuarry.log.warn("Removed item {} from unification upgrade since it has multiple unification tags: {}",
 					BuiltInRegistries.ITEM.getKey(item),
 					tags.stream().map(TagKey::location).map(ResourceLocation::toString).collect(Collectors.joining(", ", "[", "]"))
 			);
@@ -113,7 +113,7 @@ public class ItemUnificationUpgrade
 		
 		UNIFICATION_MAP = uniMap.build();
 		
-		SimpleQuarry.LOG.info("Reloaded {} unification items with {} tags.", UNIFICATION_MAP.size(), UNIFIED_OBJECTS.keySet().size());
+		SimpleQuarry.log.info("Reloaded {} unification items with {} tags.", UNIFICATION_MAP.size(), UNIFIED_OBJECTS.keySet().size());
 	}
 	
 	public static boolean canBeUnified(String[] materials, TagKey<Item> tag)

@@ -38,8 +38,8 @@ info.squarry.fuel_use_boost=Fuel Usage: x%.02f
 info.squarry.qfuel_use_boost=Fuel Usage:
 info.squarry.filter.whitelist=Collect
 info.squarry.filter.blacklist=Don't Collect
-info.squarry.filter.oredict.yes=Use OreDictionary
-info.squarry.filter.oredict.no=Ignore OreDictionary
+info.squarry.filter.oredict.yes=Use Item Tags
+info.squarry.filter.oredict.no=Ignore Item Tags
 info.squarry.filter.meta.yes=Use Damage
 info.squarry.filter.meta.no=Ignore Damage
 

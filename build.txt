@@ -1,25 +1,25 @@
 # Mod Info
-mod_version=21.0.4
-build_candidate=false
+mod_version=21.1.4
+build_candidate=true
 
 # Mod dependencies (jei is not a requirement, but HammerLib is)
-hl_version=21.0.13
-jei_version=19.0.0.9
+hl_version=21.1.28
+jei_version=19.70.0.469
 # hammeranims_version=21.0.33
 
 # Persistent mod info
 mod_id=squarry
 archive_name=SimpleQuarry
 mod_name=Simple Quarry
-mod_license=All Rights Reserved
 mod_authors=Zeitheron
 mod_description=Simple mod that adds a simple quarry. Or two.
 issue_tracker_url=https://github.com/dragon-forge/SimpleQuarry/issues
+mod_sources=https://www.curseforge.com/minecraft/mc-mods/simple-quarry https://modrinth.com/mod/simple-quarry
 mod_credits=None
 
 # Maven Info
+base_mod_package=org.zeith.squarry
 maven_group=org.zeith.simplequarry
-maven_url=file:///R:/
 
 # MC Info
 mc_user=Zeitheron,63fa4c485b5640809727d5d59663e603
