@@ -120,10 +120,9 @@ public class ContainerFilter
 			@Override
 			public Component getDisplayName()
 			{
-				return filter.getDisplayName();
+				return filter.getHoverName();
 			}
 			
-			@Nullable
 			@Override
 			public AbstractContainerMenu createMenu(int windowId, Inventory playerInv, Player player)
 			{
